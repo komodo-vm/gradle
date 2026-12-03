@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "dev.elide.komodo"
-version = "0.1.0-SNAPSHOT"
+version = providers.gradleProperty("releaseVersion").getOrElse("0.1.0-SNAPSHOT")
 
 repositories { mavenCentral() }
 
@@ -31,5 +31,14 @@ gradlePlugin {
         implementationClass = "dev.elide.komodo.gradle.KomodoJvmPlugin"
         displayName = "Komodo Kotlin/JVM"
         description = "Run Kotlin/JVM compilations through Komodo with the Kotlin Gradle Plugin."
+    }
+}
+
+publishing {
+    repositories {
+        maven {
+            name = "staging"
+            url = uri(layout.buildDirectory.dir("staging-repository"))
+        }
     }
 }
