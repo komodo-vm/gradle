@@ -36,6 +36,17 @@ gradlePlugin {
 
 publishing {
     repositories {
+        if (providers.gradleProperty("elidePublish").orNull == "true") {
+            require(providers.gradleProperty("releaseVersion").isPresent) { "Supply -PreleaseVersion for Elide publishing" }
+            require(!providers.systemProperty("org.gradle.s3.endpoint").orNull.isNullOrBlank()) {
+                "Configure the Elide R2 endpoint with -Dorg.gradle.s3.endpoint"
+            }
+            maven {
+                name = "elide"
+                url = uri("s3://elide-maven")
+                credentials(AwsCredentials::class)
+            }
+        }
         maven {
             name = "staging"
             url = uri(layout.buildDirectory.dir("staging-repository"))

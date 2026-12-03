@@ -23,18 +23,23 @@ public final class KomodoJvmPlugin implements Plugin<Project> {
             throw new GradleException("Komodo requires Kotlin Gradle Plugin 2.4.20, found " + kgpVersion);
         }
         var properties = project.getProviders();
-        var home = properties.gradleProperty("komodo.home").map(project::file)
-                .orElse(properties.provider(() -> {
-                    throw new GradleException("Set komodo.home to the Komodo distribution directory containing komodoc");
-                }));
+        var projectDir = project.getLayout().getProjectDirectory();
+        var distribution = new KomodoDistribution(project);
+        var local = properties.gradleProperty("komodo.home").map(path -> projectDir.file(path).getAsFile());
+        boolean managed = properties.gradleProperty("komodo.version").isPresent() && !local.isPresent();
+        var selected = managed ? distribution.home : local;
+        var home = managed || local.isPresent() ? selected : properties.<File>provider(() -> {
+            throw new GradleException("Set komodo.version and its platform checksum, or set komodo.home to an installed distribution");
+        });
         var launcher = project.getExtensions().getByType(JavaToolchainService.class)
                 .launcherFor(project.getExtensions().getByType(JavaPluginExtension.class).getToolchain());
         var tests = project.getTasks().register("komodoTest", KomodoTest.class, task -> {
             task.setGroup("verification");
             task.setDescription("Runs Kotlin tests with the Komodo runtime.");
             task.getSources().from(project.fileTree("src/komodoTest/kotlin", tree -> tree.include("**/*.kt")));
-            task.getRuntimeHome().convention(project.getLayout().dir(properties.gradleProperty("komodo.runtimeHome")
-                    .orElse(properties.gradleProperty("komodo.home")).map(project::file)));
+            var runtimeOverride = properties.gradleProperty("komodo.runtimeHome").map(path -> projectDir.file(path).getAsFile());
+            task.getRuntimeHome().convention(project.getLayout().dir(runtimeOverride.orElse(selected)));
+            if (managed && !runtimeOverride.isPresent()) task.dependsOn(distribution.install);
             task.getFrontend().convention("k2");
             task.getJavaLauncher().convention(task.getFrontend().filter("k2"::equals).flatMap(ignored -> launcher));
             task.getPowerAssert().convention(true);
@@ -55,6 +60,7 @@ public final class KomodoJvmPlugin implements Plugin<Project> {
                 && module.getGroup().equals("org.jetbrains.kotlin")
                 && module.getModule().equals("kotlin-build-tools-impl"))).getFiles();
         var prepare = project.getTasks().register("prepareKomodoBuildTools", PrepareBuildTools.class, task -> {
+            if (managed) task.dependsOn(distribution.install);
             task.getImplementationJar().from(implementation);
             task.getCompilerHome().set(home.map(File::getAbsolutePath));
             task.getFallback().set(properties.gradleProperty("komodo.compatibilityFallback").orElse("false"));
