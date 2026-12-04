@@ -1,0 +1,19 @@
+name: PR
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: pr-${{ github.event.number }}
+  cancel-in-progress: true
+jobs:
+  triage:
+    uses: ./.github/workflows/job.triage.yml
+    permissions:
+      contents: read
+      pull-requests: read
+  build:
+    needs: triage
+    if: needs.triage.outputs.build == 'true'
+    uses: ./.github/workflows/job.build.yml

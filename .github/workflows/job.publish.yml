@@ -1,0 +1,68 @@
+name: Publish to Elide Maven
+on:
+  workflow_call:
+    inputs:
+      tag:
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: elide-maven-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: maven-release
+    timeout-minutes: 25
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          disable-sudo: true
+          egress-policy: audit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select the released main-branch commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          gh release view "$RELEASE_TAG" --json isDraft,tagName --jq 'select(.isDraft == false) | .tagName' | grep -Fx "$RELEASE_TAG"
+          commit=$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}")
+          git merge-base --is-ancestor "$commit" HEAD
+          git checkout --detach "$commit"
+          test "$(cat version.txt)" = "${RELEASE_TAG#v}"
+          test "$(jq -r '.["."]' .release-please-manifest.json)" = "${RELEASE_TAG#v}"
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6
+        with:
+          cache-disabled: true
+      - name: Stage release publications
+        run: ./gradlew --no-scan build publishAllPublicationsToStagingRepository "-PreleaseVersion=${RELEASE_TAG#v}"
+      - name: Check existing version
+        id: check
+        run: python3 .github/scripts/verify_maven.py preflight "${RELEASE_TAG#v}"
+      - name: Publish marker and implementation
+        if: steps.check.outputs.complete != 'true'
+        env:
+          ORG_GRADLE_PROJECT_elideAccessKey: ${{ secrets.PUBLISH_USER }}
+          ORG_GRADLE_PROJECT_elideSecretKey: ${{ secrets.PUBLISH_TOKEN }}
+          ENDPOINT: ${{ vars.ELIDE_MAVEN_S3_ENDPOINT }}
+        run: |
+          set -eu
+          : "${ORG_GRADLE_PROJECT_elideAccessKey:?Configure PUBLISH_USER in maven-release}"
+          : "${ORG_GRADLE_PROJECT_elideSecretKey:?Configure PUBLISH_TOKEN in maven-release}"
+          : "${ENDPOINT:?Configure ELIDE_MAVEN_S3_ENDPOINT in maven-release}"
+          ./gradlew --no-scan publishAllPublicationsToElideRepository \
+            "-Dorg.gradle.s3.endpoint=$ENDPOINT" -PelidePublish=true "-PreleaseVersion=${RELEASE_TAG#v}"
+      - name: Verify release at the consumer endpoint
+        run: python3 .github/scripts/verify_maven.py verify "${RELEASE_TAG#v}"

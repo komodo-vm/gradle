@@ -1,0 +1,16 @@
+name: Publish a released tag
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing Release Please tag, e.g. v0.1.0
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/job.publish.yml
+    with:
+      tag: ${{ inputs.tag }}

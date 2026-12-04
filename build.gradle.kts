@@ -4,7 +4,8 @@ plugins {
 }
 
 group = "dev.elide.komodo"
-version = providers.gradleProperty("releaseVersion").getOrElse("0.1.0-SNAPSHOT")
+val developmentVersion = providers.fileContents(layout.projectDirectory.file("version.txt")).asText.map { it.trim() + "-SNAPSHOT" }
+version = providers.gradleProperty("releaseVersion").orElse(developmentVersion).get()
 
 repositories { mavenCentral() }
 
