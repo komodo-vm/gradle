@@ -2,7 +2,7 @@ name: Release Please
 on:
   workflow_call:
     secrets:
-      RELEASE_PLEASE_TOKEN:
+      ELIDE_STUDIO_PRIVATE_KEY:
         required: false
     outputs:
       created:
@@ -27,16 +27,27 @@ jobs:
         with:
           disable-sudo: true
           egress-policy: audit
+      - name: Mint a repository-scoped Elide Studio token
+        id: studio
+        env:
+          HAS_STUDIO_KEY: ${{ secrets.ELIDE_STUDIO_PRIVATE_KEY != '' }}
+        if: env.HAS_STUDIO_KEY == 'true'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: Iv23li6LRiBQFsE6SR7U # Elide Studio (5571439)
+          private-key: ${{ secrets.ELIDE_STUDIO_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
       - id: release
         uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
         with:
-          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          token: ${{ steps.studio.outputs.token || github.token }}
           # Organization policy reserves PR creation for a maintainer or approved bot.
-          skip-github-pull-request: ${{ secrets.RELEASE_PLEASE_TOKEN == '' }}
+          skip-github-pull-request: ${{ steps.studio.outcome == 'skipped' }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
       - name: Report release PR mode
-        if: env.HAS_RELEASE_BOT != 'true'
-        env:
-          HAS_RELEASE_BOT: ${{ secrets.RELEASE_PLEASE_TOKEN != '' }}
-        run: echo 'Release PR creation requires a maintainer or RELEASE_PLEASE_TOKEN. Merged Release Please PRs can still be tagged.' >> "$GITHUB_STEP_SUMMARY"
+        if: steps.studio.outcome == 'skipped'
+        run: echo 'Elide Studio signing key is absent. Maintainers can open release PRs manually. CI still tags merged release PRs.' >> "$GITHUB_STEP_SUMMARY"

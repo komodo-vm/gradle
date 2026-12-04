@@ -29,7 +29,7 @@ jobs:
       pull-requests: write
       issues: write
     secrets:
-      RELEASE_PLEASE_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+      ELIDE_STUDIO_PRIVATE_KEY: ${{ secrets.ELIDE_STUDIO_PRIVATE_KEY }}
   publish:
     needs: release
     if: needs.release.outputs.created == 'true'
