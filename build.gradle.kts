@@ -7,7 +7,10 @@ group = "dev.elide.komodo"
 val developmentVersion = providers.fileContents(layout.projectDirectory.file("version.txt")).asText.map { it.trim() + "-SNAPSHOT" }
 version = providers.gradleProperty("releaseVersion").orElse(developmentVersion).get()
 
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+}
 
 val kgpVersion = "2.4.20"
 val adapter = sourceSets.create("adapter")

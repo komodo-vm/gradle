@@ -14,6 +14,7 @@ with tempfile.TemporaryDirectory(prefix="plugin-consumer-") as tmp:
             filter {{ includeGroup("dev.elide.komodo"); includeGroup("dev.elide.komodo.jvm") }}
         }}
         mavenCentral()
+        maven {{ url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }}
     }}
 }}
 rootProject.name = "consumer"
@@ -22,7 +23,10 @@ rootProject.name = "consumer"
     id("dev.elide.komodo.jvm") version "0.0.0-ci"
     application
 }
-repositories { mavenCentral() }
+repositories {
+    mavenCentral()
+    maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+}
 dependencies { add("komodoBuildTools", "org.jetbrains.kotlin:kotlin-build-tools-impl:2.4.20") }
 application { mainClass.set("MainKt") }
 ''')
