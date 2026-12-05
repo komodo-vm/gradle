@@ -1,10 +1,12 @@
 # Komodo for Gradle
 
-Apply `dev.elide.komodo.jvm` in Kotlin/JVM projects. The Gradle plugin comes from Elide's Maven repository. The compiler and runtime are a separate licensed download. Your workspace administrator supplies a plugin version, a Komodo release version, and a SHA-256 checksum for each supported host.
+Apply `dev.elide.komodo.jvm` in Kotlin/JVM projects. The Gradle plugin and the Komodo distribution have independent versions. The compiler and runtime require a separate licensed download.
 
 ## Install the plugin
 
-Add the following to the consuming build's `settings.gradle.kts`. The two groups cover the plugin marker and its implementation. Public Kotlin dependencies resolve through Maven Central.
+To use the plugin before its first Maven release, check out this repository beside your consumer and add `includeBuild("../gradle-komodo")` inside the consumer’s `pluginManagement { ... }` block. Apply `id("dev.elide.komodo.jvm")` without a version. Adjust the path to match your checkout. The [example settings](examples/jvm/settings.gradle.kts) use this arrangement with a path relative to the example.
+
+For a published plugin version, add the following to the consuming build's `settings.gradle.kts`. The two groups cover the plugin marker and its implementation. Public Kotlin dependencies resolve through Maven Central.
 
 ```kotlin
 pluginManagement {
@@ -44,18 +46,27 @@ KGP adds the scripting compiler plugin by default. Projects using scripting shou
 Pin the release and platform checksum in the consuming build's `gradle.properties`. Add a checksum for each host you use; only the current host is fetched. Recognized keys are `linux_x86_64`, `linux_aarch64`, `macos_x86_64` and `macos_aarch64`. Availability depends on the release.
 
 ```properties
-komodo.version=<licensed-release-version>
-komodo.sha256.linux_x86_64=<64-character-lowercase-sha256>
+komodo.version=0.2.1
+komodo.sha256.linux_x86_64=7b696bd1baaec3d8749941ca93a3b6f93a51e3eeb91bbc5f1359515defde0c2d
 ```
 
-Run the following on Linux or macOS with Python 3.8+ and the JDK required by your distribution. For a multi-module build use the task path of a module applying the plugin, for example `:app:komodoLogin`.
+Komodo 0.2.1 is available through licensed Elide Cloud downloads on Linux x86-64. This pin was verified with Gradle 9.6.1 and JDK 25. Managed installation requires Python 3.8+.
+
+Run `./gradlew komodoLogin` and approve the device in your licensed Elide Cloud workspace. In a multi-module build, use the task path of a module applying the plugin, such as `:app:komodoLogin`. Users already signed in through the Komodo Bazel helper can reuse their session.
 
 ```sh
-./gradlew komodoLogin
-./gradlew build
+./gradlew installKomodo build --configuration-cache
 ```
 
-Approve the device in your licensed Elide Cloud workspace. Users already signed in through the Komodo Bazel helper can reuse their session. The first compilation or runtime test installs the verified distribution under `GRADLE_USER_HOME/caches/komodo/distributions`. To prewarm it explicitly, run `./gradlew installKomodo`. Subsequent builds can reuse it with `--offline`.
+The plugin verifies the archive against the pinned SHA-256 and installs it under `GRADLE_USER_HOME/caches/komodo/distributions`. Subsequent builds can reuse it with `--offline`.
+
+To exercise the checked-in example from this repository, put the version and checksum in your user-level Gradle properties, then run:
+
+```sh
+./gradlew -p examples/jvm --configuration-cache run komodoTest --frontend=substrate --coverage --profiling
+```
+
+The example prints `Hello from Komodo` and a passing TAP test. Find the TAP, JUnit XML, LCOV and JSON profile under `examples/jvm/build/reports/komodoTest/`.
 
 - **CI** can set `KOMODO_CREDENTIAL_HELPER` to an executable provided by the organization. It follows the Bazel credential-helper protocol: `get` reads a JSON object with `uri` from stdin and returns `{"headers":{"Authorization":["Bearer …"]}}` on stdout. The downloader sends the ticket only to the canonical Elide Cloud artifact URL. Keep helper credentials in the CI secret store and the distribution cache restricted to licensed users.
 - **Air-gapped builds** can set `komodo.archive.<platform>` to a local release tarball in user-level Gradle properties. Installation verifies the same pinned checksum.
