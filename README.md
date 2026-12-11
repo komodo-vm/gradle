@@ -4,7 +4,7 @@ Apply `dev.elide.komodo.jvm` in Kotlin/JVM projects. The Gradle plugin and the K
 
 ## Install the plugin
 
-To use the plugin before its first Maven release, check out this repository beside your consumer and add `includeBuild("../gradle-komodo")` inside the consumer’s `pluginManagement { ... }` block. Apply `id("dev.elide.komodo.jvm")` without a version. Adjust the path to match your checkout. The [example settings](examples/jvm/settings.gradle.kts) use this arrangement with a path relative to the example.
+To use the plugin before its first Maven release, check out this repository beside your consumer and add `includeBuild("../gradle")` inside the consumer’s `pluginManagement { ... }` block. Apply `id("dev.elide.komodo.jvm")` without a version. Adjust the path to match your checkout. The [example settings](examples/jvm/settings.gradle.kts) use this arrangement with a path relative to the example.
 
 For a published plugin version, add the following to the consuming build's `settings.gradle.kts`. The two groups cover the plugin marker and its implementation. Public Kotlin dependencies resolve through Maven Central.
 
@@ -46,11 +46,11 @@ KGP adds the scripting compiler plugin by default. Projects using scripting shou
 Pin the release and platform checksum in the consuming build's `gradle.properties`. Add a checksum for each host you use; only the current host is fetched. Recognized keys are `linux_x86_64`, `linux_aarch64`, `macos_x86_64` and `macos_aarch64`. Availability depends on the release.
 
 ```properties
-komodo.version=0.2.1
-komodo.sha256.linux_x86_64=7b696bd1baaec3d8749941ca93a3b6f93a51e3eeb91bbc5f1359515defde0c2d
+komodo.version=0.3.0
+komodo.sha256.linux_x86_64=ea117c7a83e862cac37550c390e6135cd0802db1de475768fc10b4e65ec44895
 ```
 
-Komodo 0.2.1 is available through licensed Elide Cloud downloads on Linux x86-64. This pin was verified with Gradle 9.6.1 and JDK 25. Managed installation requires Python 3.8+.
+Komodo 0.3.0 is available through licensed Elide Cloud downloads on Linux x86-64. This pin was verified with Gradle 9.6.1 and JDK 25. Managed installation requires Python 3.8+.
 
 Run `./gradlew komodoLogin` and approve the device in your licensed Elide Cloud workspace. In a multi-module build, use the task path of a module applying the plugin, such as `:app:komodoLogin`. Users already signed in through the Komodo Bazel helper can reuse their session.
 
@@ -60,9 +60,10 @@ Run `./gradlew komodoLogin` and approve the device in your licensed Elide Cloud 
 
 The plugin verifies the archive against the pinned SHA-256 and installs it under `GRADLE_USER_HOME/caches/komodo/distributions`. Subsequent builds can reuse it with `--offline`.
 
-To exercise the checked-in example from this repository, put the version and checksum in your user-level Gradle properties, then run:
+The checked-in example pins Komodo 0.3.0. From the repository root on Linux x86-64, run the following with JDK 25 installed.
 
 ```sh
+./gradlew -p examples/jvm komodoLogin
 ./gradlew -p examples/jvm --configuration-cache run komodoTest --frontend=substrate --coverage --profiling
 ```
 
@@ -88,5 +89,7 @@ Release operators publish the same marker and implementation through Elide's S3-
 Consumers use the HTTPS read URL above. The release job publishes the plugin JAR and Maven metadata; licensed distributions stay in the download service.
 
 Release Please maintains a release PR on `main` from Conventional Commits. Merging the PR creates the version tag and GitHub release, then the CI workflow publishes that tag. Before merging, configure the `maven-release` GitHub environment with the bucket-scoped `PUBLISH_USER` and `PUBLISH_TOKEN` secrets and the `ELIDE_MAVEN_S3_ENDPOINT` variable. The **Publish a released tag** workflow can retry an existing release from `main`; it verifies both Maven publications against the staged files.
+
+The **Test pinned Komodo release** workflow runs manually and on version tags. It uses the example’s version and checksum to test the licensed archive with both the included build and a staged Maven consumer. The Elide Studio GitHub App needs read access to the Komodo release repository for this workflow.
 
 PR and push CI validate the plugin, exercise distribution verification with fixtures, and run an independent JVM consumer of the staged plugin. Elide Studio opens automatic release PRs using a short-lived token scoped to this repository. Grant this repository access to the organization Actions secret `ELIDE_STUDIO_PRIVATE_KEY` to enable it. Without the signing key, maintainers run Release Please’s `release-pr` command to open the PR; CI still creates the tag and publishes after merge.

@@ -1,0 +1,45 @@
+name: Test pinned Komodo release
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  release-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Create release reader token
+        id: release-reader
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: 5571439 # elide-studio
+          private-key: ${{ secrets.ELIDE_STUDIO_PRIVATE_KEY }}
+          owner: elide-dev
+          repositories: komodo
+          permission-contents: read
+      - name: Fetch licensed archive
+        env:
+          GH_TOKEN: ${{ steps.release-reader.outputs.token }}
+        run: |
+          version=$(sed -n 's/^komodo\.version=//p' examples/jvm/gradle.properties)
+          gh release download "v$version" --repo elide-dev/komodo \
+            --pattern "komodo-$version-linux-amd64.tar.gz" --output "$RUNNER_TEMP/komodo.tar.gz"
+      - name: Run the example with the managed distribution
+        run: |
+          ./gradlew -p examples/jvm "-Pkomodo.archive.linux_x86_64=$RUNNER_TEMP/komodo.tar.gz" \
+            --configuration-cache run komodoTest --frontend=substrate --coverage --profiling
+      - name: Exercise the staged Maven plugin and offline installation
+        run: |
+          pin=examples/jvm/gradle.properties
+          python3 tests/published_install.py --release-archive "$RUNNER_TEMP/komodo.tar.gz" \
+            --version "$(sed -n 's/^komodo\.version=//p' "$pin")" \
+            --sha256 "$(sed -n 's/^komodo\.sha256\.linux_x86_64=//p' "$pin")"
